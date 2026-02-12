@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Mini Escape Room</title>
+  <style>
+  :root{
+    --bg0:#05060a;
+    --bg1:#0b1020;
+    --panel:#0e162b;
+    --panel2:#0a1224;
+    --text:#E6E9F2;
+    --muted:#A6B0C3;
+    --accent:#00E5A8;     /* neon mint */
+    --accent2:#8B5CF6;    /* purple */
+    --danger:#FF4D6D;     /* red/pink */
+    --border: rgba(0,229,168,0.22);
+    --shadow: 0 18px 60px rgba(0,0,0,0.55);
+  }
+
+  *{ box-sizing:border-box; }
+
+  body{
+    margin:0;
+    min-height:100vh;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    padding:22px;
+    font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+    color:var(--text);
+
+    /* Escape room vibe: dark + vignette */
+    background:
+      radial-gradient(1200px 700px at 30% 10%, rgba(139,92,246,0.16), transparent 60%),
+      radial-gradient(900px 600px at 70% 0%, rgba(0,229,168,0.14), transparent 55%),
+      radial-gradient(900px 700px at 50% 90%, rgba(255,77,109,0.10), transparent 55%),
+      radial-gradient(circle at center, #0b1020 0%, #05060a 70%);
+    overflow:hidden;
+  }
+
+  /* subtle film grain */
+  body::before{
+    content:"";
+    position:fixed;
+    inset:-20%;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='.18'/%3E%3C/svg%3E");
+    opacity:.18;
+    pointer-events:none;
+    mix-blend-mode: overlay;
+  }
+
+  .wrap{
+    width: 980px;
+    max-width: 98vw;
+    display:grid;
+    grid-template-columns: 1.55fr 0.75fr;
+    gap:14px;
+    align-items:start;
+    position:relative;
+    z-index:1;
+  }
+
+  .card{
+    background: linear-gradient(180deg, rgba(14,22,43,0.96), rgba(10,18,36,0.92));
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 18px;
+    box-shadow: var(--shadow);
+    padding: 18px;
+    backdrop-filter: blur(6px);
+  }
+
+  /* top bar */
+  .meta{
+    display:flex;
+    gap:10px;
+    flex-wrap:wrap;
+    margin-bottom: 10px;
+    align-items:center;
+  }
+
+  .pill{
+    display:inline-flex;
+    align-items:center;
+    gap:8px;
+    padding:6px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(255,255,255,0.10);
+    background: rgba(0,0,0,0.25);
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .pill::before{
+    content:"";
+    width:8px;height:8px;border-radius:999px;
+    background: var(--accent);
+    box-shadow: 0 0 14px rgba(0,229,168,0.6);
+  }
+
+  h1{
+    font-size: 22px;
+    margin: 0 0 8px;
+    letter-spacing: 0.3px;
+  }
+
+  .story{
+    line-height: 1.65;
+    color: #E9ECF6;
+    margin-top: 8px;
+    white-space: pre-wrap;
+    font-size: 15px;
+  }
+
+  .choices{
+    margin-top: 14px;
+    display:grid;
+    gap:10px;
+  }
+
+  button.choice{
+    width:100%;
+    text-align:left;
+    padding: 12px 14px;
+    border-radius: 14px;
+    border: 1px solid rgba(255,255,255,0.10);
+    background: rgba(6,10,18,0.35);
+    color: var(--text);
+    cursor:pointer;
+    transition: transform 0.06s ease, box-shadow 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+  }
+
+  button.choice:hover{
+    transform: translateY(-1px);
+    border-color: var(--border);
+    box-shadow: 0 18px 40px rgba(0,229,168,0.12);
+    background: rgba(0,0,0,0.30);
+  }
+
+  button.choice:active{ transform: translateY(0px); }
+
+  button.choice:disabled{
+    opacity: 0.45;
+    cursor:not-allowed;
+    transform:none;
+    box-shadow:none;
+  }
+
+  .sub{
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+
+  /* Side panel */
+  .side h2{
+    font-size: 13px;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    margin: 0 0 10px;
+    color: rgba(230,233,242,0.85);
+  }
+
+  .inv{
+    display:flex;
+    flex-wrap:wrap;
+    gap:8px;
+    margin-bottom: 12px;
+  }
+
+  .tag{
+    padding: 7px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(255,255,255,0.10);
+    background: rgba(0,0,0,0.22);
+    font-size: 12px;
+    color: #D7DEEE;
+  }
+
+  .log{
+    border-top: 1px solid rgba(255,255,255,0.08);
+    padding-top: 10px;
+    max-height: 250px;
+    overflow:auto;
+    font-size: 13px;
+    line-height:1.5;
+    white-space: pre-wrap;
+    color:#C9D2E6;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  }
+
+  .controls{
+    display:flex;
+    gap:10px;
+    margin-top: 12px;
+  }
+
+  .btn{
+    flex:1;
+    padding: 10px 12px;
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 12px;
+    cursor:pointer;
+    font-weight: 800;
+    color: var(--bg0);
+    background: var(--accent);
+    box-shadow: 0 18px 30px rgba(0,229,168,0.18);
+    transition: transform 0.06s ease, opacity 0.2s ease, box-shadow 0.2s ease;
+  }
+
+  .btn:hover{ opacity:0.95; transform: translateY(-1px); }
+
+  .btn.secondary{
+    background: transparent;
+    color: var(--text);
+    border-color: rgba(255,255,255,0.14);
+    box-shadow: none;
+  }
+
+  /* Modal */
+  .modalBack{
+    position: fixed;
+    inset:0;
+    background: rgba(0,0,0,0.62);
+    display:none;
+    align-items:center;
+    justify-content:center;
+    padding:20px;
+    z-index: 10;
+  }
+
+  .modal{
+    width: 540px;
+    max-width: 95vw;
+    background: linear-gradient(180deg, rgba(14,22,43,0.98), rgba(10,18,36,0.96));
+    border: 1px solid rgba(255,255,255,0.10);
+    border-radius: 16px;
+    padding: 16px;
+    box-shadow: 0 24px 80px rgba(0,0,0,0.60);
+  }
+
+  .modal h3{
+    margin:0 0 8px;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    font-size: 13px;
+    color: rgba(230,233,242,0.9);
+  }
+
+  .modal p{
+    margin:0 0 12px;
+    color: var(--muted);
+    line-height:1.5;
+  }
+
+  .row{ display:flex; gap:10px; }
+
+  input{
+    flex:1;
+    padding: 12px 12px;
+    border-radius: 12px;
+    border: 1px solid rgba(255,255,255,0.14);
+    background: rgba(0,0,0,0.25);
+    color: var(--text);
+    font-size: 14px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    outline:none;
+  }
+
+  input:focus{
+    border-color: var(--border);
+    box-shadow: 0 0 0 3px rgba(0,229,168,0.12);
+  }
+
+  /* small “scanner line” effect */
+  .card::after{
+    content:"";
+    position:absolute;
+    inset:0;
+    border-radius: 18px;
+    pointer-events:none;
+    background: repeating-linear-gradient(
+      to bottom,
+      rgba(255,255,255,0.03),
+      rgba(255,255,255,0.03) 1px,
+      transparent 1px,
+      transparent 6px
+    );
+    opacity: 0.22;
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <div class="card">
+    <div class="meta">
+      <span class="pill" id="sceneName">Scene</span>
+      <span class="pill" id="progress">Progress</span>
+    </div>
+
+    <h1 id="title">Mini Escape Room</h1>
+    <div class="story" id="story"></div>
+
+    <div class="choices" id="choices"></div>
+  </div>
+
+  <div class="card side">
+    <h2>Inventory</h2>
+    <div class="inv" id="inv"></div>
+
+    <h2>Notes</h2>
+    <div class="pill" style="display:block; margin-bottom:8px;">
+      Tip: click choices. Some are locked until you find items or solve puzzles.
+    </div>
+
+    <div class="log" id="log"></div>
+
+    <div class="controls">
+      <button class="btn secondary" id="restart">Restart</button>
+      <button class="btn" id="hint">Hint</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal for code input -->
+<div class="modalBack" id="modalBack">
+  <div class="modal">
+    <h3 id="modalTitle">Enter Code</h3>
+    <p id="modalText">Type the code:</p>
+    <div class="row">
+      <input id="codeInput" placeholder="e.g. 1234" />
+    </div>
+    <button class="btn" id="submitCode">Submit</button>
+    <button class="btn secondary" id="closeModal" style="margin-top:10px;">Cancel</button>
+  </div>
+</div>
+
+<script>
+  /*****************************************************************
+   * ESCAPE ROOM STORY ENGINE (beginner-friendly)
+   * - scenes: id, title, text, choices[]
+   * - choices can:
+   *   - go to another scene (to)
+   *   - give an item (giveItem)
+   *   - require an item (requireItem)
+   *   - set/check flags (setFlag / requireFlag)
+   *   - open a code puzzle modal (askCode)
+   *****************************************************************/
+
+  const state = {
+    scene: "wake",
+    inventory: new Set(),
+    flags: {},      // e.g. { safeOpen: true }
+    steps: 0,
+    log: []
+  };
+
+  // Customize your puzzles/story here 👇
+  const scenes = {
+    wake: {
+      name: "01 — Wake Up",
+      title: "You wake up in a quiet room.",
+      text:
+`The door is locked.
+A desk lamp hums softly.
+On the wall, a sticky note says:
+
+"Don’t panic. Escape is possible.
+Start with the obvious."`,
+      choices: [
+        { label: "Inspect the desk", to: "desk" },
+        { label: "Check the bookshelf", to: "shelf" },
+        { label: "Try the locked door", to: "doorLocked" }
+      ]
+    },
+
+    desk: {
+      name: "02 — Desk",
+      title: "The desk is messy, but intentional.",
+      text:
+`A notebook is open to a page full of doodles.
+A small key-shaped outline is drawn in the margin.
+There’s also a closed drawer with a flimsy latch.`,
+      choices: [
+        {
+          label: "Open the drawer",
+          sub: "It looks easy to force.",
+          to: "drawer"
+        },
+        { label: "Read the notebook carefully", to: "notebook" },
+        { label: "Back to the centre of the room", to: "wake" }
+      ]
+    },
+
+    drawer: {
+      name: "03 — Drawer",
+      title: "You pull the drawer open.",
+      text:
+`Inside: a tiny brass key and a folded paper.
+
+The paper says:
+"Books hide more than stories."`,
+      choices: [
+        {
+          label: "Take the brass key",
+          giveItem: "brass_key",
+          once: true,
+          to: "drawerAfter"
+        },
+        {
+          label: "Back",
+          to: "desk"
+        }
+      ]
+    },
+
+    drawerAfter: {
+      name: "03 — Drawer",
+      title: "The drawer is empty now.",
+      text:
+`You’ve taken everything useful.
+The note still feels… relevant.`,
+      choices: [
+        { label: "Back", to: "desk" }
+      ]
+    },
+
+    notebook: {
+      name: "04 — Notebook",
+      title: "The notebook is full of nonsense… and one useful line.",
+      text:
+`Among the scribbles you find:
+
+"Blue + Purple = 7"
+
+It looks like a clue, not math.`,
+      choices: [
+        { label: "Back", to: "desk" }
+      ]
+    },
+
+    shelf: {
+      name: "05 — Bookshelf",
+      title: "A bookshelf with colour-coded spines.",
+      text:
+`Four books stand out:
+- Blue
+- Purple
+- Red
+- Green
+
+One book is slightly loose.`,
+      choices: [
+        { label: "Pull the loose book", to: "looseBook" },
+        {
+          label: "Unlock the Blue book with your key",
+          requireItem: "brass_key",
+          to: "blueBook"
+        },
+        { label: "Back to the centre of the room", to: "wake" }
+      ]
+    },
+
+    looseBook: {
+      name: "06 — Loose Book",
+      title: "The loose book clicks.",
+      text:
+`A tiny compartment opens behind the shelf.
+Inside is a card that reads:
+
+"SAFE CODE = (Blue) + (Purple)"
+
+There’s a small metal safe under the shelf.`,
+      choices: [
+        { label: "Try the safe", to: "safe" },
+        { label: "Back to bookshelf", to: "shelf" }
+      ]
+    },
+
+    blueBook: {
+      name: "07 — Blue Book",
+      title: "The Blue book opens.",
+      text:
+`Inside the cover: a handwritten number.
+
+Blue = 3`,
+      choices: [
+        { label: "Back to bookshelf", to: "shelf" }
+      ]
+    },
+
+    safe: {
+      name: "08 — Safe",
+      title: "A small safe with a keypad.",
+      text:
+`It’s waiting for a 1–2 digit code.
+
+Maybe you should gather all the colour values first.`,
+      choices: [
+        {
+          label: "Enter code",
+          askCode: {
+            prompt: "Enter the SAFE code (hint: Blue + Purple)",
+            correct: "7",
+            success: { setFlag: "safe_open", to: "safeOpen" },
+            failMsg: "Nope. The keypad beeps angrily."
+          }
+        },
+        { label: "Back to bookshelf", to: "shelf" }
+      ]
+    },
+
+    safeOpen: {
+      name: "09 — Safe Open",
+      title: "The safe clicks open.",
+      text:
+`Inside is a silver key with a heart engraving.
+
+This looks important.`,
+      choices: [
+        { label: "Take the silver key", giveItem: "silver_key", once: true, to: "safeEmpty" },
+        { label: "Back", to: "shelf" }
+      ]
+    },
+
+    safeEmpty: {
+      name: "09 — Safe Open",
+      title: "The safe is empty now.",
+      text:
+`You’ve taken the key. Time to leave.`,
+      choices: [
+        { label: "Back to the room", to: "wake" }
+      ]
+    },
+
+    doorLocked: {
+      name: "10 — Door",
+      title: "The door won’t budge.",
+      text:
+`A sturdy lock blocks the way.
+This needs a real key.`,
+      choices: [
+        { label: "Use the silver key", requireItem: "silver_key", to: "doorOpen" },
+        { label: "Back", to: "wake" }
+      ]
+    },
+
+    doorOpen: {
+      name: "11 — Escape!",
+      title: "You unlock the door.",
+      text:
+`The lock turns smoothly.
+
+The door opens.
+
+You step into the hallway and breathe like you’ve won something.
+
+🎉 You escaped.`,
+      choices: [
+        { label: "Play again", action: "restart" }
+      ]
+    }
+  };
+
+  // ---------- UI Elements ----------
+  const sceneNameEl = document.getElementById("sceneName");
+  const progressEl  = document.getElementById("progress");
+  const titleEl     = document.getElementById("title");
+  const storyEl     = document.getElementById("story");
+  const choicesEl   = document.getElementById("choices");
+  const invEl       = document.getElementById("inv");
+  const logEl       = document.getElementById("log");
+
+  const modalBack   = document.getElementById("modalBack");
+  const modalTitle  = document.getElementById("modalTitle");
+  const modalText   = document.getElementById("modalText");
+  const codeInput   = document.getElementById("codeInput");
+  const submitCode  = document.getElementById("submitCode");
+  const closeModal  = document.getElementById("closeModal");
+
+  document.getElementById("restart").addEventListener("click", () => restart());
+  document.getElementById("hint").addEventListener("click", () => showHint());
+
+  // ---------- Engine Helpers ----------
+  function addLog(msg){
+    state.log.unshift("• " + msg);
+    state.log = state.log.slice(0, 40);
+    logEl.textContent = state.log.join("\n");
+  }
+
+  function hasItem(item){ return state.inventory.has(item); }
+  function setFlag(key, value=true){ state.flags[key] = value; }
+  function hasFlag(key){ return !!state.flags[key]; }
+
+  function itemLabel(item){
+    const map = {
+      brass_key: "Brass Key",
+      silver_key:"Silver Key"
+    };
+    return map[item] || item;
+  }
+
+  function renderInventory(){
+    invEl.innerHTML = "";
+    if(state.inventory.size === 0){
+      const empty = document.createElement("div");
+      empty.className = "tag";
+      empty.textContent = "Nothing yet";
+      invEl.appendChild(empty);
+      return;
+    }
+    [...state.inventory].forEach(it => {
+      const t = document.createElement("div");
+      t.className = "tag";
+      t.textContent = itemLabel(it);
+      invEl.appendChild(t);
+    });
+  }
+
+  // Handle "once" choices (so you can't pick up the same item forever)
+  const usedChoices = new Set(); // key = sceneId|choiceIndex
+
+  function choiceKey(sceneId, idx){ return `${sceneId}|${idx}`; }
+
+  function goTo(sceneId){
+    state.scene = sceneId;
+    state.steps += 1;
+    render();
+  }
+
+  // ---------- Modal Code Puzzle ----------
+  let pendingCodeChoice = null;
+
+  function openCodeModal(choice){
+    pendingCodeChoice = choice;
+    modalTitle.textContent = "Keypad";
+    modalText.textContent = choice.askCode.prompt || "Enter code:";
+    codeInput.value = "";
+    modalBack.style.display = "flex";
+    setTimeout(() => codeInput.focus(), 50);
+  }
+
+  function closeCodeModal(){
+    modalBack.style.display = "none";
+    pendingCodeChoice = null;
+  }
+
+  submitCode.addEventListener("click", () => {
+    if(!pendingCodeChoice) return;
+    const entered = (codeInput.value || "").trim();
+
+    const cfg = pendingCodeChoice.askCode;
+    if(entered === cfg.correct){
+      addLog("✅ Code accepted.");
+      if(cfg.success?.setFlag) setFlag(cfg.success.setFlag, true);
+      closeCodeModal();
+      if(cfg.success?.to) goTo(cfg.success.to);
+      else render();
+    } else {
+      addLog("❌ Wrong code.");
+      alert(cfg.failMsg || "Wrong code!");
+    }
+  });
+
+  closeModal.addEventListener("click", closeCodeModal);
+  modalBack.addEventListener("click", (e) => { if(e.target === modalBack) closeCodeModal(); });
+  codeInput.addEventListener("keydown", (e) => {
+    if(e.key === "Enter") submitCode.click();
+    if(e.key === "Escape") closeCodeModal();
+  });
+
+  // ---------- Render ----------
+  function render(){
+    const scene = scenes[state.scene];
+    if(!scene){
+      titleEl.textContent = "Missing scene: " + state.scene;
+      storyEl.textContent = "Check your scene IDs.";
+      choicesEl.innerHTML = "";
+      return;
+    }
+
+    sceneNameEl.textContent = scene.name || "Scene";
+    progressEl.textContent = `Steps: ${state.steps}`;
+
+    titleEl.textContent = scene.title;
+    storyEl.textContent = scene.text;
+
+    renderInventory();
+
+    choicesEl.innerHTML = "";
+
+    scene.choices.forEach((c, idx) => {
+      // "restart" action
+      if(c.action === "restart"){
+        const b = document.createElement("button");
+        b.className = "choice";
+        b.textContent = c.label || "Restart";
+        b.onclick = () => restart();
+        choicesEl.appendChild(b);
+        return;
+      }
+
+      // once logic
+      const isOnceUsed = c.once && usedChoices.has(choiceKey(state.scene, idx));
+
+      const b = document.createElement("button");
+      b.className = "choice";
+
+      // label + subtext
+      b.innerHTML = `<div>${c.label}</div>` + (c.sub ? `<div class="sub">${c.sub}</div>` : "");
+
+      // gating logic
+      let disabled = false;
+      let reason = "";
+
+      if(isOnceUsed){
+        disabled = true;
+        reason = "Already used.";
+      }
+      if(c.requireItem && !hasItem(c.requireItem)){
+        disabled = true;
+        reason = `Requires: ${itemLabel(c.requireItem)}`;
+      }
+      if(c.requireFlag && !hasFlag(c.requireFlag)){
+        disabled = true;
+        reason = "Locked until you do something else.";
+      }
+
+      if(disabled){
+        b.disabled = true;
+        b.innerHTML += `<div class="sub">${reason}</div>`;
+      } else {
+        b.onclick = () => {
+          // mark once-used
+          if(c.once) usedChoices.add(choiceKey(state.scene, idx));
+
+          // apply giveItem
+          if(c.giveItem){
+            if(!hasItem(c.giveItem)){
+              state.inventory.add(c.giveItem);
+              addLog(`Picked up: ${itemLabel(c.giveItem)}`);
+            }
+          }
+
+          // setFlag
+          if(c.setFlag){
+            setFlag(c.setFlag, true);
+            addLog(`Updated: ${c.setFlag}`);
+          }
+
+          // askCode
+          if(c.askCode){
+            openCodeModal(c);
+            return;
+          }
+
+          // navigate
+          if(c.to) goTo(c.to);
+          else render();
+        };
+      }
+
+      choicesEl.appendChild(b);
+    });
+  }
+
+  function restart(){
+    state.scene = "wake";
+    state.inventory = new Set();
+    state.flags = {};
+    state.steps = 0;
+    state.log = [];
+    usedChoices.clear();
+    addLog("Restarted.");
+    render();
+  }
+
+  function showHint(){
+    const hintByScene = {
+      wake: "Start with the desk. Something small is hidden there.",
+      desk: "Open the drawer. Read the notebook too.",
+      shelf: "The loose book reveals the safe. You need Blue + Purple.",
+      safe: "Find Blue’s value, then use the clue about Blue + Purple.",
+      doorLocked: "You need a better key than the brass one."
+    };
+    const hint = hintByScene[state.scene] || "Explore. If something feels like a clue, it probably is.";
+    addLog("💡 Hint: " + hint);
+    alert(hint);
+  }
+
+  // start
+  render();
+</script>
+
+</body>
+</html>
